@@ -1,0 +1,56 @@
+// netlify/functions/voice.js
+const fetch = require("node-fetch");
+
+exports.handler = async (event) => {
+  try {
+    const { text } = JSON.parse(event.body);
+
+    // ✅ get your API key from Netlify env variable
+    const ELEVENLABS_API_KEY = process.env.ELEVENLABS_API_KEY;
+
+    // ✅ choose which voice to use (from your ElevenLabs account)
+    const VOICE_ID = "Xb7hH8MSUJpSbSDYk0k2"; // Replace with your preferred voice
+
+    // ElevenLabs API call
+    const response = await fetch(
+      `https://api.elevenlabs.io/v1/text-to-speech/${VOICE_ID}`,
+      {
+        method: "POST",
+        headers: {
+          "Accept": "audio/mpeg",
+          "Content-Type": "application/json",
+          "xi-api-key": ELEVENLABS_API_KEY,
+        },
+        body: JSON.stringify({
+          text,
+          voice_settings: {
+            stability: 0.5,
+            similarity_boost: 0.75,
+          },
+        }),
+      }
+    );
+
+    if (!response.ok) {
+      throw new Error(`ElevenLabs API error: ${response.statusText}`);
+    }
+
+    // Convert stream to base64
+    const audioBuffer = await response.arrayBuffer();
+    const audioBase64 = Buffer.from(audioBuffer).toString("base64");
+
+    // Return audio data as a data URL
+    return {
+      statusCode: 200,
+      body: JSON.stringify({
+        audioUrl: `data:audio/mpeg;base64,${audioBase64}`,
+      }),
+    };
+  } catch (error) {
+    console.error("Voice function error:", error);
+    return {
+      statusCode: 500,
+      body: JSON.stringify({ error: "Voice generation failed." }),
+    };
+  }
+};
